@@ -30,7 +30,7 @@ TZ = pytz.timezone("Europe/Kyiv")
 
 # Если подключён Volume на Railway (/data), база хранится там вечно
 DB_PATH = "/data/nutri.db" if os.path.isdir("/data") else "nutri.db"
-
+MODEL_NAME = "gemini-3.5-flash-lite"
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher(storage=MemoryStorage())
 ai_client = genai.Client(api_key=GEMINI_API_KEY)
