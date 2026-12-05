@@ -28,13 +28,12 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 TZ = pytz.timezone("Europe/Kyiv")
 
-# Если подключён Volume на Railway (/data), база хранится там вечно
 DB_PATH = "/data/nutri.db" if os.path.isdir("/data") else "nutri.db"
-MODEL_NAME = "gemini-3.5-flash-lite"
+
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher(storage=MemoryStorage())
 ai_client = genai.Client(api_key=GEMINI_API_KEY)
-MODEL_NAME = "gemini-2.5-flash"
+MODEL_NAME = "gemini-3.5-flash-lite"
 
 
 class ProfileSetup(StatesGroup):
@@ -188,7 +187,6 @@ def calculate_norms(gender: str, age: int, weight: float, height: float, activit
     return kcal, p, f, c, water
 
 
-# --- СТАРТ И НАСТРОЙКА ПРОФИЛЯ ---
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message, state: FSMContext):
     user = await get_user(message.from_user.id)
@@ -319,12 +317,11 @@ async def setup_goal(call: types.CallbackQuery, state: FSMContext):
     )
 
 
-# --- КНОПКИ МЕНЮ ---
 @dp.message(F.text == "💧 +250 мл")
 async def add_water_btn(message: types.Message):
     user = await get_user(message.from_user.id)
     if not user:
-        await cmd_start(message, dp.fsm.get_context(bot, message.chat.id, message.from_user.id))
+        await message.answer("Сначала настрой профиль командой /start")
         return
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
@@ -405,7 +402,6 @@ async def reset_profile(call: types.CallbackQuery, state: FSMContext):
     await state.set_state(ProfileSetup.gender)
 
 
-# --- СТАТИСТИКА (ДЕНЬ / НЕДЕЛЯ / МЕСЯЦ / ГОД) ---
 async def format_day_stats(user):
     s = await get_day_summary(user["user_id"], today_str())
     rem_kcal = user["kcal_norm"] - s["kcal"]
@@ -495,7 +491,7 @@ async def cb_stats(call: types.CallbackQuery):
                 f"• Средний белок: **{avg_p} г/день**"
                 f"{w_info}"
             )
-    else:  # year
+    else:
         year_prefix = now.strftime("%Y-")
         async with aiosqlite.connect(DB_PATH) as db:
             async with db.execute(
@@ -517,7 +513,6 @@ async def cb_stats(call: types.CallbackQuery):
     await call.answer()
 
 
-# --- УМНЫЙ ИИ-ОБРАБОТЧИК (ТЕКСТ, ФОТО, ГОЛОС) ---
 async def process_with_ai(message: types.Message, text_input: str = "", media_bytes: bytes = None, mime_type: str = None):
     user = await get_user(message.from_user.id)
     if not user:
@@ -632,7 +627,6 @@ async def handle_text(message: types.Message):
     await process_with_ai(message, text_input=message.text)
 
 
-# --- ВЕЧЕРНИЙ ИТОГ В 21:00 ---
 async def send_evening_summaries():
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
